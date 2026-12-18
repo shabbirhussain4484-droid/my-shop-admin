@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Shop Admin</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 760px; margin: 2rem auto; padding: 0 1rem; }
+    #log { border: 1px solid #ddd; padding: 1rem; height: 380px; overflow-y: auto; background: #fafafa; border-radius: 6px; }
+    .msg { margin: .5rem 0; white-space: pre-wrap; }
+    .user { color: #0366d6; font-weight: 600; }
+    .ai { color: #22863a; }
+    .err { color: #d73a49; }
+    textarea { width: 100%; height: 70px; margin-top: 1rem; padding: .5rem; box-sizing: border-box; }
+    input, button { padding: .5rem; font-size: 1rem; }
+    button { margin-top: .5rem; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <h1>Shop Admin Panel</h1>
+
+  <p>
+    <label>Password (ADMIN_SECRET):<br>
+      <input id="secret" type="password" placeholder="paste ADMIN_SECRET here" size="45">
+    </label>
+  </p>
+
+  <div id="log"></div>
+
+  <textarea id="input" placeholder="Example: Create public/about.html with a heading About Us and one paragraph"></textarea><br>
+  <button onclick="send()">Send to AI</button>
+
+<script>
+const WORKER_URL = 'https://shop-admin-ai.YOUR-SUBDOMAIN.workers.dev';
+
+function log(text, cls) {
+  const d = document.createElement('div');
+  d.className = 'msg ' + cls;
+  d.textContent = text;
+  document.getElementById('log').appendChild(d);
+  document.getElementById('log').scrollTop = 1e9;
+}
+
+// Remember secret between visits (stored only in YOUR browser)
+const secretBox = document.getElementById('secret');
+secretBox.value = localStorage.getItem('admin_secret') || '';
+secretBox.addEventListener('change', () => localStorage.setItem('admin_secret', secretBox.value));
+
+async function send() {
+  const message = document.getElementById('input').value.trim();
+  const secret = secretBox.value.trim();
+  if (!message) return log('Type a command first.', 'err');
+  if (!secret) return log('Enter ADMIN_SECRET first.', 'err');
+
+  log('You: ' + message, 'user');
+  document.getElementById('input').value = '';
+
+  try {
+    const res = await fetch(WORKER_URL, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer ' + secret,
+      },
+      body: JSON.stringify({ message }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) return log('Error: ' + (data.error || res.status), 'err');
+    log('AI: ' + (data.reply || JSON.stringify(data)), 'ai');
+  } catch (e) {
+    log('Network error: ' + e.message, 'err');
+  }
+}
+</script>
+</body>
+</html>
